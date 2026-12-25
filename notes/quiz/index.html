@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クイズノート | よりみちノート</title>
+<meta name="claude:search" content="よりみちノートの中のクイズのページ。クイズに正解するとキーワードがもらえて、全部集めると最後の問題が解ける。白地に黒い文字の簡素な見た目。">
+<link rel="stylesheet" href="../../style.css">
+<style>
+input[type=text] { display:block; width:100%; min-height:44px; padding:0 12px; border:1px solid var(--ink); border-radius:4px; background:var(--bg); color:inherit; font:inherit; }
+input:focus-visible, summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.intro { margin-top:12px; }
+.text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.answer { display:flex; gap:12px; margin-top:16px; }
+.answer input { flex:1; min-width:0; }
+.answer button { flex:none; }
+summary { display:inline-block; min-height:44px; padding:8px 0; color:var(--soft); font-size:.875rem; cursor:pointer; text-decoration:underline; text-underline-offset:.25em; }
+details p { margin-top:0; }
+details { margin-top:4px; }
+.keyword { margin-top:16px; }
+.keyword strong { display:block; font-size:1.625rem; line-height:1.5; }
+.slots { display:flex; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+.slots li { width:44px; height:44px; border:1px solid var(--rule); border-radius:4px; text-align:center; line-height:42px; font-weight:700; }
+.slots li:not(:empty) { border-color:var(--ink); }
+.opened { margin-top:16px; padding:12px 16px; border:1px solid var(--rule); border-radius:4px; }
+article p.said:empty { display:none; }
+</style>
+</head>
+<body>
+<main class="note">
+  <a class="back" href="../../index.html">よりみちノートへ戻る</a>
+  <h1>クイズノート</h1>
+  <p class="intro">クイズに正解すると、キーワードがもらえます。キーワードを全部集めると、最後の問題が解けます。</p>
+  <div id="list"></div>
+  <p class="small"><button id="reset" type="button" hidden>最初からやり直す</button></p>
+</main>
+<script>
+{
+// 正解したときの文とキーワードは、クイズの答えから作った鍵で暗号化してある。答えはこのファイルに書いていない。
+const QUIZZES = [
+ {
+  "id": "q1",
+  "q": "「さか」をさかさまにすると、雨の日に役に立つものになります。それは何でしょう。",
+  "hint": "ひらがなのまま、うしろから読みます。",
+  "salt": "ld/IJN7u8gWrDioiu6ejmQ==",
+  "locks": [
+   {
+    "iv": "Zafo0NxNfc1Io9pV",
+    "ct": "OC2jW6Ffhopa1f4imiDt3lgH+CgAHaXAUI+cS/fPVPJHZt3rtL6FdqcyS4FsQrDr"
+   },
+   {
+    "iv": "dmXV/oDkOoS5G5QP",
+    "ct": "FTmmeRAkKJqLXT3eRZ+B6B4SmGKzZBRxXT3PAuAPqvrGP7WsJYBDfub6BG/1NcZ9"
+   }
+  ],
+  "note": {
+   "iv": "C/eBQ+DNmRbB/tyG",
+   "ct": "kLxgQZ/yRYtBVobBZwzFUCx8G3sVPHFZiBeBFiSGtX9t/tb4PIJUveaWzGCZxNPEGm1ICU387gOAlRMufwzoFDIGRts0H+/KwtMw0TW/WEvQq1mfdaMgFfrpQ9pkCuAWRrBcOoXP0ZWRc1v6mmyU4cHReyrjd4YqvwtZd66AMiigu1XKUtq2XW+Z48O3AjU1L0y1oMUr6n8d0uknRhomZzy/C96rro4lonAWo9J561eYPPZV1j43HUkm8envC33BeQ0="
+  }
+ },
+ {
+  "id": "q2",
+  "q": "「いちにち」には2つあります。「いちねん」には1つあります。「いっしゅうかん」には1つもありません。それは何でしょう。ひらがな1文字で答えてください。",
+  "hint": "時間の長さは関係ありません。文字をよく見てください。",
+  "salt": "0F8BJ+o7+HPfvEvXAm9ohA==",
+  "locks": [
+   {
+    "iv": "o2CmZGxPAAXtzPfS",
+    "ct": "jsE4N7d7JCL1iuA0RZDXrovvoVknqXT5XjFYQqNi2bDMpZ/QOJjLm92XrDrB4+Jr"
+   }
+  ],
+  "note": {
+   "iv": "nocptJNjLEt/ciY4",
+   "ct": "r73i/Y3kcVW8eGkf6OuFURIGF91feTp0HIXK0nh4u8xMALJUBjouWRvEMXSK9IjJHaTexhyfpI1Rg68ksrIvnjFLaho64acIMV1kXR0hKULvgR7P/IhBc8OVjPQGijGsAS+4zZBb6acTL56ze6Gv0LROeoEDmzwDjRY2ebExpkJ+W0aFFb9OkIjr89zf1iYGaBqU"
+  }
+ },
+ {
+  "id": "q3",
+  "q": "0は6、1は2、2は5、3は5、4は4、8は7です。では、10はいくつでしょう。",
+  "hint": "電卓の画面を思い出してください。",
+  "salt": "tRZSKRbocmg/owaSMwZZwA==",
+  "locks": [
+   {
+    "iv": "g/W3L/EAbk/EcRVs",
+    "ct": "IaVrGoDbiYRuzttVxiqr6NgK8LXzeBOZ7tzF7GPGBJzaOmXs9x1sKL0HEKTYw0qb"
+   },
+   {
+    "iv": "lhLuJ86MSFYMjjte",
+    "ct": "U7r3iae0bwcW4Fsd9F59GSbqrI69VXTy7/pMY9dwep9VP4ta/yomZ9yRe7iMB3xT"
+   },
+   {
+    "iv": "kFBqTyc0esQVv3So",
+    "ct": "FdZApP+BAj+Fq2+t3QFgGG2hNyGrhSK/qCkT0vWX68FrWIfm2eziuuoUlvvC4uPO"
+   },
+   {
+    "iv": "CQOHNMKVsqUvZTD/",
+    "ct": "iTlQuaCtlmPCYsiEnsLGwJMDqM+SQ90ev7WeAvXMao4HRvrwdTzbt9m5i2C2z47f"
+   }
+  ],
+  "note": {
+   "iv": "/UaROc2KKBI4urz2",
+   "ct": "eqgXu4UPM4mp7GVlUW3Zww+DNvTUCZ72+szM05fvAnsibQOuzrovgKcW6baHJkUzQ3FQhAqhpPbXeLf6PyKGQ1rIRfEdMlfhjZUCgkZd5XKzeyej/0sqIqXP0D8X+6n5rjCf3pc+h622HUe0MYPYRow1n+hxG7xDGFWseGCKCDP/qqHOuFRgFaI9bmuk3Ikq5NxABaSNH42l1Z7EOdpv8w=="
+  }
+ },
+ {
+  "id": "q4",
+  "q": "む、き、や、う、さ、み、ふ、は、な、か、し、□\n□に入るひらがな1文字は何でしょう。",
+  "hint": "全部で12個あります。昔の言い方です。",
+  "salt": "DPRdCAh9tqTYUi01KbcRKw==",
+  "locks": [
+   {
+    "iv": "uADr1QeruXSYyW4q",
+    "ct": "44lIRWPUzfuF5AkcTvSq2S5YjFBzSAZ9moaTiLgbmfZnPXRtsKVKr14awCJ6Cht8"
+   },
+   {
+    "iv": "AB9aG/h7eAy4YphQ",
+    "ct": "kG/JziHymnDH/YQGiiB8VW9s3NPbuWQuw5JWW0OHSyMJSruch/fmWwjLYa7637iG"
+   },
+   {
+    "iv": "H1bk86NvXeV4iVlf",
+    "ct": "EOzQRhG4vmIIWpOjLNwKo6wa01N+bPrliWi1VlezLWY9rtQIwhqiDOB+AkHpP58p"
+   }
+  ],
+  "note": {
+   "iv": "y4YVAgEIMxJmO6H7",
+   "ct": "tRrEAR2ZbERyxSnQKlLVgSZWc3ukVkhHOwIHxlk/2mfNiflqv/HYBRY6serLGqooiIJ8hf1RnFzhyIH1sHvcmurAX4kV1J/GgQBCZA8lvt01qgrAqc4Orj0xnABI0jLeE+c6UIEHHjF+oVKWcW6zbAHqT8JR0yQXxlDWtc3x7JD2/CWPPtC/kjI+gykeGChoK/9z8oDKFFo7KHECsikU97OeeZHtXy7QTSZ0MQVEBI+r6V9MBDnq7n83Us/VCwoxKxk+YQK+ao+zQcZiQi8Tx65bEA=="
+  }
+ },
+ {
+  "id": "q5",
+  "q": "時計の長い針と短い針は、1日に何回重なるでしょう。夜中の0時ちょうどから数えはじめて、次の夜中の0時は数えません。",
+  "hint": "24回ではありません。1時台、2時台と順に追って、11時台がどうなるか見てください。",
+  "salt": "4wkFaXJ1V5sf+G6qHP33Hg==",
+  "locks": [
+   {
+    "iv": "RxNTq6HWH+S5/cd3",
+    "ct": "s/UJB0yJSJ4l4WFQJzDD4U91O9HqWksrIp/NfrGlftGIOZKV8TZkv5GR0cMHqxuk"
+   },
+   {
+    "iv": "BzGFWGEFuHZlohfJ",
+    "ct": "T2K1bIOgvpcQs6N7sytScXuw7jx5nEUnvYKZEQu9RrE4YDWnwYoABJy+nG3o52Eh"
+   },
+   {
+    "iv": "WQ1tY/pgyfKQ/xs/",
+    "ct": "SZ+f2CdEzjvhRorfJkdy//cEDTXyq4zmCmOU3ZJaK+UgFpmtOrO+TI53oD8OmjlU"
+   },
+   {
+    "iv": "vfSNFdV0YWcLs4B3",
+    "ct": "Z104Hg77yKLihpk+NmLYjHXtW/z0Dna5vmnwLj/kTNXZY9Vah+nI0kZZqn7f6CAq"
+   }
+  ],
+  "note": {
+   "iv": "3i+3+7Q4P7d/dpth",
+   "ct": "AFg8FaAHMQN9OD9xIVRo1uJNPenu9KP1MB+xzpFE+JhpCC+jkvvQDil0ndEkqOxTtiKpdtTbFe71yA2qZ4Abx858NpI4lqD6EK6Qzycyv6ujGtc7oFJ2GvEPvChYeIaeLv+vyGoMY8LQVUWj7L7E5bRANdqSkpwsFEyv2V850XzIO9U5ZcIrx/B5l7B5C8sag+1t8qSb03KTaRwuCShU+HezUol0mgWjamNDky2vdld09qiKMgL7fNbbfKo="
+  }
+ },
+ {
+  "id": "last",
+  "q": "集めた5つのキーワードを、第1問から順につなげて入れてください。",
+  "hint": "5つそろうと、ひらがな5文字の言葉になります。",
+  "salt": "teM5QyBToChWhPa0tuU2mw==",
+  "locks": [
+   {
+    "iv": "HLgd2cVWh1R8Nl1B",
+    "ct": "cYKEoHS7POsVBDNqWz+54ot/VXWFT5RIxLUvfEcI9n1yH58KLXdXppNXEaoFIPVo"
+   },
+   {
+    "iv": "iAlopqSmY7vqxJ40",
+    "ct": "Ft+DTJbK10Ef/l8S8JuFbGOPNSjQSqCgVckn14DApImaC7UYqc8/sqHgqFuXL3k3"
+   },
+   {
+    "iv": "HaK1txR56R6exdEX",
+    "ct": "BY+VUnix/SPDOju1ZviRqqH86j2GLssJKDB4RR1siTrtI5Em5eNozqooo9koHBO+"
+   }
+  ],
+  "note": {
+   "iv": "CK2dnlP/+s5WVxx8",
+   "ct": "zGfWY5JGsdCFheM1cxOsr3R/g6QEpJZ9pfJA3uu8AmzIjIA7nSlxlW/cscUBq9hHS5y7bS3xjR/g459GccikkB06N0UVuLbfSkDfhL63Tyn6jhzkTdwtVoFKDFGzjolqi5D0b4J5W7Q11A1DnS5JQJSGOjzXAv/Ia+UTY8J1lMxBAu82yYxNzwd1IczY5eLU9tHb57kMi+mykNFjcdpp7ZecMriI5i1weVT8Wq4v0EAnnWIZnxBYVf3OkFqsemP0UHT6HACMS8GbmYYMweE3CTTNiRXfdME9w+uRc2nsD1MAYyDJqqtUrQwDGVIjWUH+THaUhGlzEbaygAFVPXF4L9fnwzL73T6OlcYIl5ckrFms0sMbImgw0xX7aKq3WG2XY2zzrHNSnug04Y6K2IdPia0FxjNeyBAn/sR7zPKjQfIvLvsd0F155VtQ9ETF/XnqkuKnVlidkQrkuox+OABKR7duZ1OSyv+6Qp8kO9yDEO9krRiM"
+  }
+ }
+];
+const ROUNDS = 300000, SAVED = "yorimichi-quiz-keys";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let saved = {}, slots;
+try { saved = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
+const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch {} };
+
+// 全角と半角、カタカナとひらがな、空白、最後の「。」や「です」の違いは気にしない
+const tidy = s => s.normalize("NFKC").toLowerCase().replace(/[\s、。.!?「」]/g, "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/(.)です$/, "$1");
+const aes = (raw, use) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, use);
+const open = (k, o, tag) => crypto.subtle.decrypt({ name: "AES-GCM", iv: un64(o.iv), additionalData: enc.encode(tag) }, k, un64(o.ct));
+
+async function keyFrom(z, answer) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(answer), "PBKDF2", false, ["deriveBits"]);
+  const k = await aes(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: un64(z.salt), iterations: ROUNDS }, base, 256), ["decrypt"]);
+  for (const lock of z.locks) try { return await open(k, lock, z.id); } catch {}
+  return null;
+}
+const read = async (z, raw) => JSON.parse(dec.decode(await open(await aes(raw, ["decrypt"]), z.note, z.id)));
+
+function card(z, i) {
+  const a = el("article"), form = el("form", "answer"), input = el("input"), btn = el("button", "", "答える"), said = el("p", "said"), box = el("div");
+  const name = z.id === "last" ? "最後の問題" : `第${i + 1}問`;
+  input.type = "text"; input.id = "a-" + z.id; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 50; input.placeholder = "答え";
+  input.setAttribute("aria-label", name + "の答え"); said.setAttribute("role", "status");
+  const hint = el("details"); hint.append(el("summary", "", "ヒントを見る"), el("p", "", z.hint));
+  form.append(input, btn);
+  a.append(el("h2", "", name), el("p", "text", z.q));
+  if (z.id === "last") {
+    slots = el("ul", "slots"); slots.setAttribute("aria-label", "集めたキーワード");
+    for (const x of QUIZZES) if (x.id !== "last") { const li = el("li"); li.dataset.id = x.id; slots.append(li); }
+    a.append(slots);
+  }
+  a.append(form, said, hint, box);
+  const done = got => { form.hidden = hint.hidden = true; said.textContent = ""; 
+    const o = el("div", "opened"); o.append(el("p", "text", got.text));
+    if (got.key) {
+      const k = el("p", "keyword", "キーワード"); k.append(el("strong", "", got.key)); o.append(k);
+      for (const li of slots.children) if (li.dataset.id === z.id) li.textContent = got.key;
+    }
+    box.append(o); $reset.hidden = false; };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const answer = tidy(input.value);
+    if (!answer || btn.disabled) return;
+    btn.disabled = true; said.textContent = "確かめています。";
+    try {
+      const raw = await keyFrom(z, answer);
+      if (!raw) { said.textContent = "違う答えのようです。"; input.select(); return; }
+      const got = await read(z, raw);
+      saved[z.id] = b64(raw); keep(); done(got);
+      box.firstChild.tabIndex = -1; box.firstChild.focus({ preventScroll: true });
+    } catch { said.textContent = "このブラウザでは確かめられませんでした。"; }
+    finally { btn.disabled = false; }
+  });
+  if (saved[z.id]) read(z, un64(saved[z.id])).then(done, () => { delete saved[z.id]; keep(); });
+  return a;
+}
+const $reset = document.getElementById("reset"), list = document.getElementById("list");
+const draw = () => list.replaceChildren(...QUIZZES.map(card));
+$reset.addEventListener("click", () => { saved = {}; keep(); $reset.hidden = true; draw(); scrollTo(0, 0); });
+draw();
+}
+</script>
+</body>
+</html>
