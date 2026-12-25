@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クイズノート | よりみちノート</title>
+<meta name="claude:search" content="よりみちノートの中のクイズのページ。クイズの答えがパスワードになっていて、正しく答えるとその問題のノートが開く。全部開くと最後のノートに進める。白地に黒い文字の簡素な見た目。">
+<link rel="stylesheet" href="../../style.css">
+<style>
+input[type=text] { display:block; width:100%; min-height:44px; padding:0 12px; border:1px solid var(--ink); border-radius:4px; background:var(--bg); color:inherit; font:inherit; }
+input:focus-visible, summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.intro { margin-top:12px; }
+.text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.answer { display:flex; gap:12px; margin-top:16px; }
+.answer input { flex:1; min-width:0; }
+.answer button { flex:none; }
+summary { display:inline-block; min-height:44px; padding:8px 0; color:var(--soft); font-size:.875rem; cursor:pointer; text-decoration:underline; text-underline-offset:.25em; }
+details p { margin-top:0; }
+details { margin-top:4px; }
+.opened { margin-top:16px; padding:12px 16px; border:1px solid var(--rule); border-radius:4px; }
+article p.said:empty { display:none; }
+</style>
+</head>
+<body>
+<main class="note">
+  <a class="back" href="../../index.html">よりみちノートへ戻る</a>
+  <h1>クイズノート</h1>
+  <p class="intro">クイズの答えがパスワードです。合っていれば、その問題のノートが開きます。</p>
+  <div id="list"></div>
+  <p class="small"><button id="reset" type="button" hidden>最初からやり直す</button></p>
+</main>
+<script>
+{
+// ノートの本文は、クイズの答えから作った鍵で暗号化してある。答えはこのファイルに書いていない。
+const QUIZZES = [
+ {
+  "id": "q1",
+  "q": "「さか」をさかさまにすると、雨の日に役に立つものになります。それは何でしょう。",
+  "hint": "ひらがなのまま、うしろから読みます。",
+  "salt": "EyCdKG2uJeH4IuOx2IbBWw==",
+  "locks": [
+   {
+    "iv": "QuKGVwomu7gd2ta6",
+    "ct": "C2XheWorvhZ5wfBwfhXXBJI7OKcyiETRUMiHCQoAg19ig9kOllGItZMH9AOexxLl"
+   },
+   {
+    "iv": "5ssJB+YXREKa2990",
+    "ct": "le1wXpenDl1vWf27o/EMgNhEOHbi/OQDDCOWHrvMig8H7yw0a465pyDycr48Nir4"
+   }
+  ],
+  "note": {
+   "iv": "VShiOzV12NTuw+br",
+   "ct": "7YMrqdbygvUf/yx0qbLrWxa9we5qzC/rsuGMYo2iXsirOMRjoeFDGC6PRzNZV2o9luPiLV/ARv5yNhVCa7deY6KIv8JR3iHe0LZCcrDrCLUeIAgFdMXN0j/6TGJr33BqUuGWojsb+Kh6KVoHg2JVRqiYIpNpvdiJTPnUr2A0wyFS3KBEgX3QTnmceM036kMGz94StdNQNQ1ax//jBZkomlZfPpALlAo062SOSI50jx2GbTmc1a4UrrB/NrhcqW9Q3espjMmr/1Bm59Sv2BRbCT/wbDIuuQ1/eJ8="
+  }
+ },
+ {
+  "id": "q2",
+  "q": "「いちにち」には2つあります。「いちねん」には1つあります。「いっしゅうかん」には1つもありません。それは何でしょう。ひらがな1文字で答えてください。",
+  "hint": "時間の長さは関係ありません。文字をよく見てください。",
+  "salt": "ZslzJPHpCr0/pkqsGVxrMw==",
+  "locks": [
+   {
+    "iv": "oKuO3KEtowIPZwzh",
+    "ct": "ca9vM4//Wc+hO0yK6a0ow2X38BeBgKrZFGxrUwXhsp1GDyrKVUiZ7+U+2MK1b7A2"
+   }
+  ],
+  "note": {
+   "iv": "oESfGWB0ICeJKzna",
+   "ct": "y1q/lCf9FYpx15/n2iFsK0QeWoOOPtzys85/PjqapoHRLvCPG4zg12c5WZyxQty9kJr4v4J/dPqJvU0ShtliqmInCAHjJN0quDeMMuD0uiYB5nD556TTQm7wgIDNRMSvTLbciGSEqd3c6becbYKqPLaqOSjaLeJCiuCXY2hM53YrbEwwEkiukK6UQwPSOlCzDUIJslMYnNnnOAGiLI3m4rx/R/5/zUR/sMiZUg=="
+  }
+ },
+ {
+  "id": "q3",
+  "q": "0は6、1は2、2は5、3は5、4は4、8は7です。では、10はいくつでしょう。",
+  "hint": "電卓の画面を思い出してください。",
+  "salt": "qpnt+TcinYh7vUr9Ue4XlQ==",
+  "locks": [
+   {
+    "iv": "gLPj5AaHOsHKRn5W",
+    "ct": "fRmw8o4C3fs1laY9n23Y03Dj4BcSj75lphqdNkkYGI7JCyDUwcFrZFiOoLy1Hfsa"
+   },
+   {
+    "iv": "71htmTWQ1xH0aFzK",
+    "ct": "0JpB/CyApK1VnLu5y1NWlo2UzPayDs1Eqoy1u++y/Hzoz4ZPlOD6juXLQsdYeEdk"
+   },
+   {
+    "iv": "qu10KbQ59Lo47dl/",
+    "ct": "iDZarQYMe+Lr9waI0xQKQyegbeBOf8bixHAjervh0y2MqW7jwtJAPz3G2ftPUCqc"
+   },
+   {
+    "iv": "eHq2RW6PPjsI3wPx",
+    "ct": "OV+ET608iVy63ZQtqVqWLNagvpmgSUr3Wh7W1Dalg8YJmmH1Wrx9kbre4E0X7NT9"
+   }
+  ],
+  "note": {
+   "iv": "gqV1S1nNYEP8MgYn",
+   "ct": "msYIfzi6DjrZ5+sZXEEKCMrb9Q5GqVul6H1QrQYT0v+fcg3SgokVleQTkQolxCjTcdgmUg35vUh+XkWyJ2JZDc5vKiwnGn0wVvSSjyIdkvQZuILC7z3debg2NKW9kgb3IY1A/DNveDGb0H+BzXG97eSlPAvJpAwxPFlcpDOWuNkg/UiQCh23cUMSCUqBbZgbqVUlzm0RSCfiPeEWpxttFS+aTtFO3rnpEOEsAZuhED7Hqg0KAhR1tHM="
+  }
+ },
+ {
+  "id": "q4",
+  "q": "む、き、や、う、さ、み、ふ、は、な、か、し、□\n□に入るひらがな1文字は何でしょう。",
+  "hint": "全部で12個あります。昔の言い方です。",
+  "salt": "HoMM5Av4e7rPR8JMha4mCw==",
+  "locks": [
+   {
+    "iv": "93OQ6WEaVFwblHE3",
+    "ct": "s2BJf5Baa52qeuxAY0KU1hbvZ+I1jVLz8tojgfqonLH690mSgTWnHoNBXq6vJsyi"
+   },
+   {
+    "iv": "DLGRm7xMjnca9uPc",
+    "ct": "JTZbr1ID5KPBiUWMK9gQxTxaAEW5cRf6w6/l4f/vDlF+PAoYlYIM1Hz8n322oYCD"
+   },
+   {
+    "iv": "m5XYaGLY5H7XU2mY",
+    "ct": "C7kV0v/jwLwpMO5TYr/uIJDKZXiA44yGZAFuFBfqNjcUmRdsOcbg3kl79LnNB0Hn"
+   }
+  ],
+  "note": {
+   "iv": "wnbBvLX2RmsBWPYt",
+   "ct": "1RPXAlEC/T2/Fq3V1oJDRNhRmTMprQgvRkrKc8bC0VijysVVVy77YFbX4FZNqOpefnIiUjvXhzrzQXbleCZkXCE7vpxC1KRWfIa4wWeD9QD3/bEQekfLxM2EsazCatbDrGQQ72lW0dQXAmwOAhbE8W48QmmfeDnW/3DsWBuVjcgH+6YsOnE+3+wmdTWb3mVrTMJiAzZu9mDPgL6XShJXW9aXkERNmg+y4vKDG5Evx/vKa53S60dld9TGJ5qkmukxy5QDX0D49+DptIJPEonhu+WAFqG/mXEiSU4bitdLnoVrkUlpjWQOsEl3jcw="
+  }
+ },
+ {
+  "id": "q5",
+  "q": "時計の長い針と短い針は、1日に何回重なるでしょう。夜中の0時ちょうどから数えはじめて、次の夜中の0時は数えません。",
+  "hint": "24回ではありません。1時台、2時台と順に追って、11時台がどうなるか見てください。",
+  "salt": "r2PEr6u1GQYd9E3fUOGskA==",
+  "locks": [
+   {
+    "iv": "0d0Shd6s0CPL06lg",
+    "ct": "Qc0RODdF6p2krwmzSz+/8X9JllbtOZvHJLPHJuDs0I0xJGlSy2EMAkwg4XmmjoLo"
+   },
+   {
+    "iv": "ftqvHopyWmfwPVpa",
+    "ct": "ZhdDyURoXbo85vENHZj4IWq9yurvdOCXnjB6iDJPpvUqSiHfSOIbWpsdlRs+Uwh1"
+   },
+   {
+    "iv": "evWWir4FM1I2bE6v",
+    "ct": "v5c/MV395GSmhEATusjXoI0ZU0BfhikH2F4JlhlWATAH3rXB/4ByZURB75N28WwT"
+   },
+   {
+    "iv": "4IWpJbZrS6+6RWuX",
+    "ct": "jYI9JX47YzXmxpF1tDrF7caOiXsFe0kz5mhfJyjeZSAQQeaQN5zBdKm2DrBKzQkD"
+   }
+  ],
+  "note": {
+   "iv": "j+hwv4LUVILhrLkz",
+   "ct": "YwHEuldcBgjmW3ihvi/DFO9qEa7u0suEiciAGRS/nM6iXMukMVZztohbZCcF7qse2YaqkP3a9FDRMoAvgaoA+pf6j4F8R6eWr5lTSeD9BvGUjGYPaU/Vf7HjSA7aTw6YlGJ7psyeWJVxqP92+0u+pOapydv1F7ByCQOR9l50VW7V8BTQ2t/4+l6LeU9tRgV2LVjxKLJxUjZUrujSzh45X1mCQxAGKmdeGTVId8inRJepBsvlPooI1/tuPKZ8KDAONhljjxqg55HpKqTZ+Env1pAkoq4k"
+  }
+ },
+ {
+  "id": "last",
+  "q": "5つのノートにあった文字を、第1問から順につなげてください。",
+  "hint": "5問とも開くと、ひらがな5文字の言葉になります。",
+  "salt": "7X1yN1Wqrms8z+3fYHV2sw==",
+  "locks": [
+   {
+    "iv": "uWMeOfBj/yYqftHo",
+    "ct": "/IJeyQIFgVAvOpn+cXxyRkgJDOdNpBO2VEiEuqRSKB/jpKh+gpyg3JVyaQtd4JGE"
+   },
+   {
+    "iv": "zzAVPOXokpLS+jia",
+    "ct": "wtghVeWme1SrW+y9UEULTVJtFzCJfnUVJcoCzS6ZwqZeWhbRigOKvef+u6Rw8b4E"
+   },
+   {
+    "iv": "YQtFRRf3B9Xie2f+",
+    "ct": "kZthcn/pB7TD/4U1q8mEuvHJVXPeEwtBHR0iU6nbaWMMDF8twUp1rKcCciNaDPDI"
+   }
+  ],
+  "note": {
+   "iv": "fHw1x2LomDTNHG8t",
+   "ct": "QWJv9xQGFNqqQIwpAnotw577jCzVU5w7j2v6zI6SG2s2EvdumE4mw/TkQpnDL6o4amRnpah80lXlRKTms5/igbkHOCZLjmRlthJ5R0aYXEJva6EyzO81nNfdWAUtnTdxObrtchdHCKrqsMz203oO8Zqgc89EF6pzsoRgPmtZsotrxtGb3+TQgCVha76sLUF9vMjKEDKHq2OqXJq4xFfEJu7bkaRj9nSyozQ9u2NRrc3JyAgHbf2JtbcO6bMB6x6Qblns5FZhW6CXh1ldXEZMezHznot0Iej3GR65mR07dCUyiiINQwI4BkQKxzKdhTHybqz1A4CNxln7E/cpWfe6zhkSX+Bh59LRP02brfm/4KzfqSw+i59bAy+f9a+6KYPCta53WdShO30jtNOO7/7+wShlUo4Rg4ap5cMecdxq913GEOB0RwY7Tv1jH4q+Z/EaPBeQf9JFDPnXlzZkOCb8ZEKnZ0OJhH4VUjsOfwuXL6r0hf3PATwt+l38GUtGdGDbMBrorWErePsGmdRp/s84GKxkCzXTuYbfYt/Lx8TE5fD34UEFrCvsXynxqi6Qn2W9UN6PO8ax83jfgOueyy3U3CFWBhEsQtEzA5I/kOvQ0z0HgKddMeSZtPsM6gQJYjR1VzxngQgb+qj/IgFo8jSV4EfCJ7f9kqNy2gizn31Uo8Hg2ZULakbewaSsUz0svna8WrW2"
+  }
+ }
+];
+const ROUNDS = 300000, SAVED = "yorimichi-quiz-keys";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
+const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch {} };
+
+// 全角と半角、カタカナとひらがな、空白、最後の「。」や「です」の違いは気にしない
+const tidy = s => s.normalize("NFKC").toLowerCase().replace(/[\s、。.!?「」]/g, "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/(.)です$/, "$1");
+const aes = (raw, use) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, use);
+const open = (k, o, tag) => crypto.subtle.decrypt({ name: "AES-GCM", iv: un64(o.iv), additionalData: enc.encode(tag) }, k, un64(o.ct));
+
+async function keyFrom(z, answer) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(answer), "PBKDF2", false, ["deriveBits"]);
+  const k = await aes(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: un64(z.salt), iterations: ROUNDS }, base, 256), ["decrypt"]);
+  for (const lock of z.locks) try { return await open(k, lock, z.id); } catch {}
+  return null;
+}
+const read = async (z, raw) => dec.decode(await open(await aes(raw, ["decrypt"]), z.note, z.id));
+
+function card(z, i) {
+  const a = el("article"), form = el("form", "answer"), input = el("input"), btn = el("button", "", "開く"), said = el("p", "said"), box = el("div");
+  const name = z.id === "last" ? "最後の問題" : `第${i + 1}問`;
+  input.type = "text"; input.id = "a-" + z.id; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 50; input.placeholder = "答え";
+  input.setAttribute("aria-label", name + "の答え"); said.setAttribute("role", "status");
+  const hint = el("details"); hint.append(el("summary", "", "ヒントを見る"), el("p", "", z.hint));
+  form.append(input, btn);
+  a.append(el("h2", "", name), el("p", "text", z.q), form, said, hint, box);
+  const done = text => { form.hidden = hint.hidden = true; said.textContent = ""; box.append(el("p", "opened text", text)); $reset.hidden = false; };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const answer = tidy(input.value);
+    if (!answer || btn.disabled) return;
+    btn.disabled = true; said.textContent = "確かめています。";
+    try {
+      const raw = await keyFrom(z, answer);
+      if (!raw) { said.textContent = "開きませんでした。違う答えのようです。"; input.select(); return; }
+      const text = await read(z, raw);
+      saved[z.id] = b64(raw); keep(); done(text);
+      box.firstChild.tabIndex = -1; box.firstChild.focus({ preventScroll: true });
+    } catch { said.textContent = "このブラウザでは開けませんでした。"; }
+    finally { btn.disabled = false; }
+  });
+  if (saved[z.id]) read(z, un64(saved[z.id])).then(done, () => { delete saved[z.id]; keep(); });
+  return a;
+}
+const $reset = document.getElementById("reset"), list = document.getElementById("list");
+const draw = () => list.replaceChildren(...QUIZZES.map(card));
+$reset.addEventListener("click", () => { saved = {}; keep(); $reset.hidden = true; draw(); scrollTo(0, 0); });
+draw();
+}
+</script>
+</body>
+</html>
