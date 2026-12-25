@@ -2,62 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QRコードを作る</title>
-<link rel="stylesheet" href="../style.css">
+<title>移動しました</title>
+<meta http-equiv="refresh" content="0; url=../notes/works/qr/index.html">
 </head>
-<body>
-<main class="note">
-  <a class="back" href="../index.html">道具へ戻る</a>
-  <h1>QRコードを作る</h1>
-  <label class="field" for="text">リンクや文字を貼り付けてください</label>
-  <textarea id="text" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></textarea>
-  <button id="clear" type="button">消す</button>
-  <p id="msg" role="status"></p>
-  <img id="qr" alt="" hidden>
-  <p id="save" hidden>画像を長押し（パソコンなら右クリック）すると保存できます。</p>
-  <p class="small">入力した文字はどこにも送りません。QRコードはこのページの中で作っています。</p>
-  <p class="small"><a href="../licenses/index.html">使っている部品のライセンス</a></p>
-</main>
-<script src="qrcode.js"></script>
-<script>
-{
-const $ = id => document.getElementById(id);
-const box = $("text"), img = $("qr"), msg = $("msg"), save = $("save");
-// 日本語も読めるようにUTF-8で入れる
-qrcode.stringToBytes = s => Array.from(new TextEncoder().encode(s));
-
-function make() {
-  const text = box.value.trim();
-  msg.textContent = "";
-  img.hidden = save.hidden = true;
-  if (!text) return;
-  let qr;
-  try {
-    qr = qrcode(0, "M");
-    qr.addData(text, "Byte");
-    qr.make();
-  } catch (e) {
-    msg.textContent = "長すぎてQRコードにできません。短くしてください。";
-    return;
-  }
-  const n = qr.getModuleCount(), edge = 4, cell = Math.max(5, Math.floor(1000 / (n + edge * 2)));
-  const c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = c.height = (n + edge * 2) * cell;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = "#000";
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
-    if (qr.isDark(y, x)) g.fillRect((x + edge) * cell, (y + edge) * cell, cell, cell);
-  img.src = c.toDataURL("image/png");
-  img.alt = "QRコード: " + text.slice(0, 80);
-  img.hidden = save.hidden = false;
-}
-box.addEventListener("input", make);
-$("clear").addEventListener("click", () => { box.value = ""; make(); box.focus(); });
-const hot = window.claude?.hot, start = d => { if (d?.text && !box.value) box.value = d.text; make(); };
-hot?.snapshot?.(() => ({ text: box.value }));
-hot?.ready ? hot.ready(start) : start(hot?.data);
-}
-</script>
-</body>
+<body><p><a href="../notes/works/qr/index.html">こちらへ移動しました</a></p></body>
 </html>
