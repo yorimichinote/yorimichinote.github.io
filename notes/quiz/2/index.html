@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>クイズノート No.2 | よりみちノート</title>
+<meta name="claude:search" content="よりみちノートの中のクイズのページ。クイズに正解するとキーワードがもらえて、全部集めると最後の問題が解ける。白地に黒い文字の簡素な見た目。">
+<link rel="icon" href="../../../favicon.ico" sizes="32x32">
+<link rel="icon" href="../../../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<style>
+input[type=text] { display:block; width:100%; min-height:44px; padding:0 12px; border:1px solid var(--ink); border-radius:4px; background:var(--bg); color:inherit; font:inherit; }
+input:focus-visible, summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.intro { margin-top:12px; }
+.text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.answer { display:flex; gap:12px; margin-top:16px; }
+.answer input { flex:1; min-width:0; }
+.answer button { flex:none; }
+summary { display:inline-block; min-height:44px; padding:8px 0; color:var(--soft); font-size:.875rem; cursor:pointer; text-decoration:underline; text-underline-offset:.25em; }
+details p { margin-top:0; }
+details { margin-top:4px; }
+.keyword { margin-top:16px; }
+.keyword strong { display:block; font-size:1.625rem; line-height:1.5; }
+.slots { display:flex; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+.slots li { width:44px; height:44px; border:1px solid var(--rule); border-radius:4px; text-align:center; line-height:42px; font-weight:700; }
+.slots li:not(:empty) { border-color:var(--ink); }
+.opened { margin-top:16px; padding:12px 16px; border:1px solid var(--rule); border-radius:4px; }
+article p.said:empty { display:none; }
+</style>
+</head>
+<body>
+<main class="note">
+  <a class="back" href="../index.html">クイズノートへ戻る</a>
+  <h1>クイズノート No.2</h1>
+  <p class="intro">クイズに正解すると、キーワードがもらえます。キーワードを全部集めると、最後の問題が解けます。</p>
+  <div id="list"></div>
+  <p class="small"><button id="reset" type="button" hidden>最初からやり直す</button></p>
+</main>
+<script>
+{
+// 正解したときの文とキーワードは、クイズの答えから作った鍵で暗号化してある。答えはこのファイルに書いていない。
+const QUIZZES = [
+ {
+  "id": "q1",
+  "q": "「くさり」のまん中をはずすと、秋においしいものが出てきます。それは何でしょう。",
+  "hint": "3文字のうち、残るのは2文字です。",
+  "salt": "/PrQfO2LBEnz/NiwJkRnuQ==",
+  "locks": [
+   {
+    "iv": "ptBRkWhFrCFzN2mA",
+    "ct": "J9rVm54nZ2OU87vDOpU2yIsv8w/7z8hB0vwdoxqcDk/vfZE27mPxdqKUmErDWNiB"
+   },
+   {
+    "iv": "eFRdGuVH34cvU22J",
+    "ct": "Krv1c1zskQBq7ZlQUUOp9vqfncW3A9jdAEf5l7BCdKJqtkLMHEU45FDF+zsIfqj+"
+   }
+  ],
+  "note": {
+   "iv": "5TGgBSUddzKYGiLR",
+   "ct": "E1EuuDTLcnRyHbx0xDx7U+wTbtnl9bWJtumzeQaYlrymLk9YlgtU/1xmbKG3Ngulj2KPaN4Cw4PHUGHpr06ChDkLAqPng2oqCkvaNaviQw+EcN7OLvrmcNUOXjQf3N9B1uRV02IOReWKeTtFVX+5T+zPtk8oZlddVVlh"
+  }
+ },
+ {
+  "id": "q2",
+  "q": "9たす4は1、10たす5は3です。では、8たす9はいくつでしょう。",
+  "hint": "計算はまちがっていません。壁や腕についているものを見てください。",
+  "salt": "qrB1BKE06NVY7d+Zb+iTUA==",
+  "locks": [
+   {
+    "iv": "cQhAlBNWeW4hL5D6",
+    "ct": "Yg0F8h1cBEBngRl6M8m9e/Bt5HriyOx+uBryJ39P6L3Yx8GT8cqTl4kXHRwPGxhu"
+   },
+   {
+    "iv": "OUJNThfPqneKUtVV",
+    "ct": "/MrW//mtUEeas48aJatL0xr81NSyGTCVPNnJ/OdKWUv1ylz1A36Q1j9VNLNkXW6z"
+   },
+   {
+    "iv": "Dk4qx/9dGKjyf4ol",
+    "ct": "4j3gqkmJcW+/g294lXjAU252xR+SU0d+3WU4IMeG3df2qocsrPMf2v5iqnmSSHpc"
+   },
+   {
+    "iv": "AXsyxFUOC1Vj4WX+",
+    "ct": "E4OHy/SLRewpPzZkqxSObKaIwYANVE7SPbgzgT36CXVTx9kr0gQhYDVxa4xqTTtS"
+   },
+   {
+    "iv": "Nsug2rP/GkUnHWR8",
+    "ct": "gQ/BX/0wCf+/0s/Ffg7GqkJm0K0TDCPyu690QDd38FHHc+EnEDV6CMb1T7misXB1"
+   }
+  ],
+  "note": {
+   "iv": "Az21e54h61knQR2r",
+   "ct": "JHF7qI6nYbZnIbIrADZ7oooMbIZ6FSOijkOx8oneTBs3zATRnS/mwLT96ZZyXix0a/NluHkehB6zSpaSDKi+blk+bBs8Ex/9A/gU0RBQ73qs4/HqE5d0nR7z4fbsrydWkvs20V3iknt4qaevDwrz4BzYh+RQ6w2tC6tLSWLMTuyv"
+  }
+ },
+ {
+  "id": "q3",
+  "q": "「そら」は56、「しそ」は75、「どら」は16です。では、「みそ」はいくつでしょう。",
+  "hint": "食べ物も空も関係ありません。声に出して、歌ってみてください。",
+  "salt": "8yiiAF0dUGtQEFBCaau0Og==",
+  "locks": [
+   {
+    "iv": "pFH7dNfuLmkFYGWj",
+    "ct": "y+afbmBibNulyB2mPel+RbEWymKUaJ/rsy2b760LcfFNDguDeR1j169H+ren0Jf4"
+   },
+   {
+    "iv": "craikHv+WZhWkMmf",
+    "ct": "nxOy7aj5smH+W7r9rvZ2pvuDbE+jjWgWdOMabhDlCZr8JdRccQea55LniV+XdpMx"
+   },
+   {
+    "iv": "sLGUB65tr8Z4T5L3",
+    "ct": "aF8a15w9yrhqBRDLgibMUF3zIOXNGBnqnW+ZbiuU4iQ5IxXMHLUX6c4iE3E0dq5F"
+   }
+  ],
+  "note": {
+   "iv": "sayldgrG9IwUfcaT",
+   "ct": "wHGBkeJ1U1oZYbLDtL14AnC7hOaZj1JJQDZ1+/vI3xNY04UcszXz3yAuj/aSwkaS8jly4EyQeT9CXueA3bGOOb25jPbPOd/e2EvHZxwJdb+sST6N3MoMhpSDwssR+A2/CLX8xNj/ljPnR3iS/PNMjxITm5jmM18nXICuej+wo5dD3EissFgYEeb8UL+KMFobmaeUNhJ8YF1HZculIeAF+CVlR1nNoe7Z"
+  }
+ },
+ {
+  "id": "q4",
+  "q": "一は1、二は2、三は3、四は5です。では、五はいくつでしょう。",
+  "hint": "頭で考えるより、紙に書いたほうが早いです。",
+  "salt": "FsYqFUA61eD25O1wWFmIDQ==",
+  "locks": [
+   {
+    "iv": "hBOQ9cAHxSq5rJEQ",
+    "ct": "FtsZfXLaX7ePRi0de9ijuN9ogbY5SCPorC/eVLTd3zMejIeqKSDEsFnF8/NHJ/Kj"
+   },
+   {
+    "iv": "Fy4eIo1yprtWN4cy",
+    "ct": "wf/WPYM5Wf6O9PevFxStn9UMgJJI8uSIM1tNaappJUXLezjON5Qd94QVcsvEEVEz"
+   },
+   {
+    "iv": "iJnv+BsZ6Sn4/uza",
+    "ct": "3NeNaZ79eGhysuSL0X5v2wUA3Mh6DJVtkUxruF23PMzB61ayDm/vYmCjqYbpwoV3"
+   },
+   {
+    "iv": "vJGpPddYqsYwx3K7",
+    "ct": "9co9f1Pxh21wpLv4HohF9VojheRiLyS7oBKzSEKRwRJEHM9Qbrljun+s4vyq042P"
+   },
+   {
+    "iv": "tn0eiLVSmdJ1RJLH",
+    "ct": "1Jlbr4jmBI8HnV2b5dOePI2Ujfj8mrzo+vnbled8VysuhmGgkNamiwf8DFJhgaCZ"
+   },
+   {
+    "iv": "mq4FGCDoAotsB5HL",
+    "ct": "9O1xFFbueo9EC0rP+3T9NtxyikQvZSAoE1UT7illyAwssAr02okbFZ7wZBqNzDO3"
+   }
+  ],
+  "note": {
+   "iv": "usVxxqa80KiB9GbP",
+   "ct": "/VQlmvkTiMVVucOIfhvudqTRYBzMfX4C0m6EN7effOV65zcXiaz821jiReORtN1+WaPitQfIm8dvUKyViqBDs/CufudKS+bUPoOWj4/cQ+9jwoRpE7tEyXXNQ0R9KbD74BEJsuZkOewA9Dvs41ULLQbXUCiJ0qnq5Ro52r4lsE5kq+QLtXAWWJL09UKLZZCfFwvUacWApclHh1TItupgRA/Zqot/f9RfFvM="
+  }
+ },
+ {
+  "id": "q5",
+  "q": "「いか」は「うき」に、「あし」は「いす」になります。では、「いそ」は何になるでしょう。",
+  "hint": "1文字ずつ、別々に見てください。どの文字も、同じだけ動いています。",
+  "salt": "G1USKhoQ0HrPeKE59af78g==",
+  "locks": [
+   {
+    "iv": "MrRaBl9yqQWn1fKk",
+    "ct": "tO19rVQSK03LWM/Jx4dIaApEtojDzMdxduZjvqZJYJ5sGiNCK13LwRhVCX+qGtvW"
+   },
+   {
+    "iv": "YffnmrCdncmI42xG",
+    "ct": "fcy9uRAHQmWzn9oEXExfNDhDFoXTBmXMdWPQo79jCWDL5siBrVByk0dXkLqzz60Z"
+   },
+   {
+    "iv": "2v7hqyLCdI33euE/",
+    "ct": "Pxa8zOobFsxBCacYXbCiRiYqUKLQaEusja29nkgS5fX3w7PzNB+4M3tZlySjuwur"
+   }
+  ],
+  "note": {
+   "iv": "NyZHZ+zFETr5x7D/",
+   "ct": "/6ZtrJ2AXjB7t8tnHrOhzWQgR+2G7n4n7VrkpOtkCrrY8iFl3Oeey+Y+O+KMJaEDbHlReps6KxfeVnPVwAPFyuYWKWk5dRbte62vea+7xsRjuD7Dv6kn/T+qHGleAvx28TcFqyZMI551byw8KgG1JZY1CmQiizpTdcnVhuLGq5Kx9o3vtuYlKHpjWnyk549Q1WXk/9O2mhJ74KeFKdZYqGrqcQOrfjKHlNNUIO6JFqBeMA1mo5zZiF64CC0dF9BcolC5MOIe"
+  }
+ },
+ {
+  "id": "last",
+  "q": "集めた5つのキーワードを、第1問から順につなげて入れてください。",
+  "hint": "5つそろうと、ひらがな5文字の言葉になります。",
+  "salt": "U2BZFfRb5i4UEkPniHWQAQ==",
+  "locks": [
+   {
+    "iv": "uaGbCPDDkE8Uq7Fs",
+    "ct": "L/SFjskBDSw/Fer4XT7y5VeDe5PveSYPdEdi5aKD4eCAnW2YhKtDh4eLCgzJ+Gxy"
+   },
+   {
+    "iv": "rvrp7IS2kZosX5zx",
+    "ct": "f5lul7kRqgA6/GJHIHfNsYsnKpgFu4wrybBFjdK7SDozSC30ZHBlgwjFFs9hHtm/"
+   },
+   {
+    "iv": "cIDRqvpCBUL9eJwO",
+    "ct": "ucINWjjYBNW4kixIGpNGbv6gH+nC0Xk8G/yGU+f9APEABcaeknoCNhAHikS/ca0s"
+   },
+   {
+    "iv": "+wNdLeBwvpFEBXAj",
+    "ct": "u2tvsXf9mwOlMme05amRt5SdqKdpoPJ/WohAEbIXCf+Wew7torCUZyKFnHc1mWBL"
+   }
+  ],
+  "note": {
+   "iv": "9903acKUkbBXNtYx",
+   "ct": "f/vuGjZIbEzfy6RlLVWdh8nQN9AFu59LWn4XVEwVOLtmDVWw686BqP/viMnUYegjZft5DD0nlBAp6p1M5kLZKUW0qL2Z5I9gct7sGKBCySRAomB1PpFgZreF0bnQDn8h0C3k9vRECnsFqYBuqdw72xCP5K7tuUy3zBGKuQdELOgAquX6ilrPntDIaAcLRXsnCMGfgE6RMonZELxYiuKQa4ceHmTBp+P7kB4DlzM1rqZvvb07jLESkIPbrlhbcCe59xqAI9HnIrUkpYUi2M2gyALrNdz/KKrRWsJpAXdnbf/1XXQ/nmEx+0D2Zf1JH4W2aMfJzPy+V/afpeeNT6VBUSQ8PWHHzSfWodR9BAvi4wzqek3tGEghLQLWCoIC9bYm4pmr6cHRdG6qkiPEqua7rZPLKFjEXo2xwXZHZd5kQKzo6Apunh2yAvc5zmKXa7C47DbEFGf4yhiVggQs/2UeMmW71vhK/wLKKAaGL9LvYNduQGwrgAS6TNmyZ4ucChDshSP4wNFpNJCu+5jJDe8hY8+n/XX7lFxgkt/Qyj2MA2ISNYUCux+MTHMZ4U0wAyvDdy68Q/1OoP3GItib"
+  }
+ }
+];
+const ROUNDS = 300000, SAVED = "yorimichi-quiz-2-keys";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let saved = {}, slots;
+try { saved = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
+const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch {} };
+
+// 全角と半角、カタカナとひらがな、空白、最後の「。」や「です」の違いは気にしない
+const tidy = s => s.normalize("NFKC").toLowerCase().replace(/[\s、。.!?「」]/g, "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/(.)です$/, "$1");
+const aes = (raw, use) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, use);
+const open = (k, o, tag) => crypto.subtle.decrypt({ name: "AES-GCM", iv: un64(o.iv), additionalData: enc.encode(tag) }, k, un64(o.ct));
+
+async function keyFrom(z, answer) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(answer), "PBKDF2", false, ["deriveBits"]);
+  const k = await aes(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: un64(z.salt), iterations: ROUNDS }, base, 256), ["decrypt"]);
+  for (const lock of z.locks) try { return await open(k, lock, z.id); } catch {}
+  return null;
+}
+const read = async (z, raw) => JSON.parse(dec.decode(await open(await aes(raw, ["decrypt"]), z.note, z.id)));
+
+function card(z, i) {
+  const a = el("article"), form = el("form", "answer"), input = el("input"), btn = el("button", "", "答える"), said = el("p", "said"), box = el("div");
+  const name = z.id === "last" ? "最後の問題" : `第${i + 1}問`;
+  input.type = "text"; input.id = "a-" + z.id; input.autocomplete = "off"; input.spellcheck = false; input.maxLength = 50; input.placeholder = "答え";
+  input.setAttribute("aria-label", name + "の答え"); said.setAttribute("role", "status");
+  const hint = el("details"); hint.append(el("summary", "", "ヒントを見る"), el("p", "", z.hint));
+  form.append(input, btn);
+  a.append(el("h2", "", name), el("p", "text", z.q));
+  if (z.id === "last") {
+    slots = el("ul", "slots"); slots.setAttribute("aria-label", "集めたキーワード");
+    for (const x of QUIZZES) if (x.id !== "last") { const li = el("li"); li.dataset.id = x.id; slots.append(li); }
+    a.append(slots);
+  }
+  a.append(form, said, hint, box);
+  const done = got => { form.hidden = hint.hidden = true; said.textContent = ""; 
+    const o = el("div", "opened"); o.append(el("p", "text", got.text));
+    if (got.key) {
+      const k = el("p", "keyword", "キーワード"); k.append(el("strong", "", got.key)); o.append(k);
+      for (const li of slots.children) if (li.dataset.id === z.id) li.textContent = got.key;
+    }
+    box.append(o); $reset.hidden = false; };
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const answer = tidy(input.value);
+    if (!answer || btn.disabled) return;
+    btn.disabled = true; said.textContent = "確かめています。";
+    try {
+      const raw = await keyFrom(z, answer);
+      if (!raw) { said.textContent = "違う答えのようです。"; input.select(); return; }
+      const got = await read(z, raw);
+      saved[z.id] = b64(raw); keep(); done(got);
+      box.firstChild.tabIndex = -1; box.firstChild.focus({ preventScroll: true });
+    } catch { said.textContent = "このブラウザでは確かめられませんでした。"; }
+    finally { btn.disabled = false; }
+  });
+  if (saved[z.id]) read(z, un64(saved[z.id])).then(done, () => { delete saved[z.id]; keep(); });
+  return a;
+}
+const $reset = document.getElementById("reset"), list = document.getElementById("list");
+const draw = () => list.replaceChildren(...QUIZZES.map(card));
+$reset.addEventListener("click", () => { saved = {}; keep(); $reset.hidden = true; draw(); scrollTo(0, 0); });
+draw();
+}
+</script>
+</body>
+</html>
