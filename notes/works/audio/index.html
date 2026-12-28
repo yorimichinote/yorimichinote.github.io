@@ -32,7 +32,13 @@
   </div>
   <p class="small">ファイルはどこにも送りません。この端末の中だけで取り出しています。終わるまでこの画面を開いたままにしてください。</p>
   <p class="small">変換には <a href="https://mediabunny.dev/">Mediabunny</a>（MPL-2.0）、MP3には <a href="https://lame.sourceforge.io/">LAME</a>（LGPL）を使っています。</p>
-  <p class="small"><a href="../licenses/index.html">使っている部品のライセンス</a></p>
+  <details class="lic">
+    <summary>使っている部品のライセンス</summary>
+    <ul>
+      <li><a href="https://github.com/Vanilagy/mediabunny">Mediabunny と MP3 encoder</a>（MPL-2.0、<a href="../licenses/mediabunny-MPL-2.0.txt">全文</a>）。MP3 encoderは、部品を読み込む場所の指定だけ変えています。元のソースコードは<a href="https://github.com/Vanilagy/mediabunny">配布元</a>にあります（バージョン1.66.8）。</li>
+      <li><a href="https://lame.sourceforge.io/">LAME</a>（LGPL、<a href="../licenses/lame/COPYING">全文</a>）。MP3 encoderの中に、バージョン3.100が入っています。元のソースコードは<a href="https://sourceforge.net/projects/lame/files/lame/">配布元</a>にあります。</li>
+    </ul>
+  </details>
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);

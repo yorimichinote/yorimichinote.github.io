@@ -53,7 +53,14 @@ button:disabled { opacity:.4; cursor:default; }
   <p id="tip" class="small" hidden>「まとめて共有する」を使うと、選んだページを一度に共有メニューへ渡せます。iPhoneでは、そこから写真に保存できます。</p>
   <p class="small">ファイルはどこにも送りません。この端末の中だけで変換しています。</p>
   <p class="small">変換には <a href="https://mozilla.github.io/pdf.js/">PDF.js</a>（Apache-2.0）を使っています。</p>
-  <p class="small"><a href="../../works/licenses/index.html">使っている部品のライセンス</a></p>
+  <details class="lic">
+    <summary>使っている部品のライセンス</summary>
+    <ul>
+      <li><a href="https://github.com/mozilla/pdf.js">PDF.js</a>（Apache-2.0、Copyright 2023 Mozilla Foundation、<a href="../../works/licenses/pdfjs-Apache-2.0.txt">全文</a>）。バージョン3.11.174です。</li>
+      <li>PDF.jsに付いている、日本語などの文字の対応表（Adobe、BSD、<a href="../../works/licenses/pdfjs-cmaps-BSD.txt">全文</a>）と、フォントのFoxit（PDFium Authors、BSD、<a href="../../works/licenses/pdfjs-foxit-BSD.txt">全文</a>）、Liberation（OFL-1.1、<a href="../../works/licenses/pdfjs-liberation-OFL.txt">全文</a>）。中身は変えず、読み込みやすい形にまとめています。</li>
+      <li><a href="https://github.com/Stuk/jszip">JSZip</a>（MIT、Stuart Knightley、<a href="../../works/licenses/jszip-MIT.txt">全文</a>）。バージョン3.10.1です。</li>
+    </ul>
+  </details>
 </main>
 <script src="pdf.min.js"></script><script src="jszip.min.js"></script>
 <script>
