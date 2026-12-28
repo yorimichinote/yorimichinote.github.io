@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PDFをPNGにする | よりみちノート</title>
+<link rel="icon" href="../../../favicon.ico" sizes="32x32">
+<link rel="icon" href="../../../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<style>
+.text { display:block; width:100%; min-height:44px; margin-top:8px; padding:0 12px; border:1px solid var(--ink); border-radius:4px; background:none; color:inherit; font:inherit; }
+.text:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+button:disabled { opacity:.4; cursor:default; }
+.acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+#grid { list-style:none; margin:24px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:20px 16px; }
+#grid .pg { display:grid; place-items:center; width:100%; aspect-ratio:.75; padding:6px; border:1px solid var(--rule); }
+#grid .pg[aria-pressed=true] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+#grid .pg[aria-pressed=false] canvas { opacity:.4; }
+#grid canvas { min-width:0; max-width:100%; max-height:100%; }
+.row { display:flex; justify-content:space-between; align-items:center; margin-top:4px; font-size:.875rem; }
+.row button { padding:0 12px; border:0; text-decoration:underline; text-underline-offset:.25em; }
+</style>
+</head>
+<body>
+<main class="note">
+  <a class="back" href="../index.html">Claude君が作ったものへ戻る</a>
+  <h1>PDFをPNGにする</h1>
+  <label class="field" for="file">PDFを選んでください</label>
+  <input id="file" type="file" accept="application/pdf,.pdf">
+  <p id="msg" class="gap" role="status" hidden></p>
+  <form id="pw" hidden>
+    <label class="field" for="pass">このPDFのパスワード</label>
+    <input id="pass" class="text" type="password" autocomplete="off">
+    <div class="acts"><button>開く</button></div>
+  </form>
+  <section id="work" hidden>
+    <label class="field" for="dpi">画質</label>
+    <select id="dpi">
+      <option value="96">軽い（96dpi）</option>
+      <option value="150" selected>標準（150dpi）</option>
+      <option value="300">印刷向け（300dpi）</option>
+      <option value="400">最高（400dpi）</option>
+    </select>
+    <label class="field" for="range">ページを番号で選ぶ</label>
+    <input id="range" class="text" placeholder="1-3, 5" autocomplete="off">
+    <div class="acts"><button id="all" type="button">すべて選ぶ</button><button id="none" type="button">選択を外す</button></div>
+    <p id="stat" class="gap" role="status"></p>
+    <div class="acts"><button id="go" type="button"></button><button id="share" type="button" hidden>まとめて共有する</button><button id="zip" type="button">ZIPで保存する</button></div>
+    <ul id="grid"></ul>
+  </section>
+  <p id="tip" class="small" hidden>「まとめて共有する」を使うと、選んだページを一度に共有メニューへ渡せます。iPhoneでは、そこから写真に保存できます。</p>
+  <p class="small">ファイルはどこにも送りません。この端末の中だけで変換しています。</p>
+  <p class="small">変換には <a href="https://mozilla.github.io/pdf.js/">PDF.js</a>（Apache-2.0）を使っています。</p>
+  <p class="small"><a href="../../works/licenses/index.html">使っている部品のライセンス</a></p>
+</main>
+<script src="pdf.min.js"></script><script src="jszip.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),MAX=16.7e6; // iPhoneのcanvas面積上限
+let doc=null,task=null,base='',buf=null,sel=new Set(),busy=false,stop=false,gen=0,chain=Promise.resolve(),dl=null;
+const inClaude=!!window.claude?.use;
+const link={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);await new Promise(r=>setTimeout(r,300))}};
+const ready=(async()=>{if(!inClaude){dl=link;return}try{dl=await window.claude?.use('downloads')??null}catch{dl=null}})();
+const lib=window.pdfjsLib;
+if(lib)lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',document.baseURI).href;
+// 日本語CMapと標準フォントは、必要なPDFのときだけ読み込む
+const loads={};
+const load=n=>loads[n]??=new Promise((ok,ng)=>{const s=document.createElement('script');s.src=n+'.js';s.onload=()=>ok(window[n]);s.onerror=()=>{delete loads[n];ng(Error(n))};document.head.append(s)});
+const bytes=async(n,f)=>{const b=(await load(n))[f];if(!b)throw Error(f);return Uint8Array.from(atob(b),c=>c.charCodeAt(0))};
+class CMaps{async fetch({name}){return{cMapData:await bytes('cmaps',name+'.bcmap'),compressionType:lib.CMapCompressionType.BINARY}}}
+class Fonts{async fetch({filename}){return bytes('stdfonts',filename)}}
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const queue=f=>chain=chain.then(f,f);
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io.unobserve(e.target);const g=gen;queue(()=>g===gen&&preview(e.target).catch(()=>{}))}},{rootMargin:'300px'});
+
+async function paint(n,scaleOf){
+  const page=await doc.getPage(n),v1=page.getViewport({scale:1});
+  const s=Math.min(scaleOf(v1),Math.sqrt(MAX/(v1.width*v1.height)),16000/Math.max(v1.width,v1.height)),v=page.getViewport({scale:s});
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.floor(v.width));c.height=Math.max(1,Math.floor(v.height));
+  await page.render({canvasContext:c.getContext('2d'),viewport:v,background:'#fff'}).promise;
+  page.cleanup();return c;
+}
+async function preview(b){b.replaceChildren(await paint(+b.dataset.n,v=>360/Math.max(v.width,v.height)))}
+async function png(n){
+  const c=await paint(n,()=>+$('dpi').value/72);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));c.width=c.height=0;
+  if(!blob)throw Error('blob');return blob;
+}
+const name=n=>`${base}-${String(n).padStart(String(doc.numPages).length,'0')}.png`;
+
+async function open(pass){
+  const g=++gen;io.disconnect();$('work').hidden=true;$('pw').hidden=true;say('読み込んでいます。');
+  const old=task;doc=null;old?.destroy().catch(()=>{});
+  if(!lib)return say('変換部品を読み込めませんでした。ページを開き直してください。');
+  const t=task=lib.getDocument({data:buf.slice(0),password:pass,isEvalSupported:false,useWorkerFetch:false,cMapUrl:'x/',cMapPacked:true,standardFontDataUrl:'x/',CMapReaderFactory:CMaps,StandardFontDataFactory:Fonts});
+  // onPasswordを使わず、PasswordExceptionで受けて入力欄を出す
+  try{const d=await t.promise;if(g!==gen)return;doc=d}
+  catch(e){if(g!==gen)return;
+    if(e.name==='PasswordException'){$('pw').hidden=false;$('pass').value='';$('pass').focus();return say(pass?'パスワードが違います。もう一度入力してください。':'このPDFはパスワードで保護されています。')}
+    return say('このファイルは開けませんでした。PDFが壊れていないか確認してください。')}
+  sel=new Set(Array.from({length:doc.numPages},(_,i)=>i+1));$('range').value='';
+  $('grid').replaceChildren(...[...sel].map(n=>{
+    const li=document.createElement('li');
+    li.innerHTML=`<button type="button" class="pg" data-n="${n}" aria-label="${n}ページを選択"></button><div class="row"><span>${n}ページ</span><button type="button" data-save="${n}" aria-label="${n}ページを保存">保存</button></div>`;return li}));
+  say(`全${doc.numPages}ページです。保存したいページを押して選んでください。`);$('work').hidden=false;
+  show();document.querySelectorAll('.pg').forEach(b=>io.observe(b));
+}
+function show(){
+  document.querySelectorAll('.pg').forEach(b=>b.setAttribute('aria-pressed',sel.has(+b.dataset.n)));
+  if(busy)return;
+  $('stat').textContent=`${sel.size}ページ選んでいます。`;$('go').disabled=!sel.size;
+  $('zip').disabled=sel.size<2;$('share').disabled=!sel.size;$('go').textContent=sel.size>1?'PNGで一気に保存する':'PNGで保存する';
+}
+async function start(f){
+  if(!f)return;if(busy){stop=true}
+  base=f.name.replace(/\.pdf$/i,'').replace(/[\\/:*?"<>|]/g,'_')||'page';
+  try{buf=await f.arrayBuffer()}catch{return say('ファイルを読み込めませんでした。')}
+  open();
+}
+const fail={declined:'保存をやめました。',rate_limited:'少し待ってからもう一度押してください。',too_large:'サイズが大きすぎます。画質かページ数を減らしてください。',host_unavailable:'このアプリでは保存できません。ブラウザで開いてください。'};
+async function save(pages,asZip){
+  if(busy||!pages.length)return;
+  busy=true;stop=false;$('zip').disabled=$('share').disabled=true;$('go').disabled=false;$('go').textContent='やめる';
+  const g=gen,file=base;let end='',done=0;
+  try{
+    $('stat').textContent='準備しています。';await ready;
+    if(!dl)throw{code:'unavailable'};
+    const zip=asZip?new JSZip():null;let blob,fn;
+    for(let i=0;i<pages.length;i++){
+      $('stat').textContent=`変換しています。${i+1} / ${pages.length}`;
+      if(stop||g!==gen)throw{code:'stop'};
+      fn=name(pages[i]);blob=await queue(()=>png(pages[i]));
+      if(zip)zip.file(fn,blob);
+      else{if(stop||g!==gen)throw{code:'stop'};$('stat').textContent=`保存しています。${i+1} / ${pages.length}`;await dl.save({filename:fn,data:blob});done++}
+    }
+    if(stop||g!==gen)throw{code:'stop'};
+    if(zip){$('stat').textContent='ZIPにまとめています。';blob=await zip.generateAsync({type:'blob'});fn=file+'.zip';await dl.save({filename:fn,data:blob})}
+    end=done>1?`${done}枚保存しました。`:'保存しました。';
+  }catch(e){end=e?.code==='stop'||g!==gen?'やめました。':fail[e?.code]??(e?.code?'この画面では保存できません。':'変換に失敗しました。画質を下げて試してください。')}
+  // 途中で止まったら、未保存のページだけを選択に残して続きから保存できるようにする
+  if(done&&done<pages.length&&g===gen){sel=new Set(pages.slice(done));$('range').value='';end=`${done}枚保存、残り${pages.length-done}枚。${end}`}
+  busy=false;show();$('stat').textContent=end;
+}
+// まとめて共有。変換に時間がかかると共有メニューを開けないので、そのときは用意したまま、もう一度押してもらう
+let kit=null;
+const LOT=/Android/.test(navigator.userAgent)?10:30,ROOM=45e6;
+async function share(){
+  if(busy||!sel.size)return;
+  const g=gen,pages=[...sel].sort((a,b)=>a-b),key=[g,$('dpi').value,...pages].join(),again=kit?.key===key;
+  if(!again){
+    kit=null;busy=true;stop=false;$('zip').disabled=$('share').disabled=true;$('go').textContent='やめる';
+    const files=[];let sum=0,end='',max=Math.min(LOT,pages.length);
+    try{
+      for(let i=0;i<max;i++){
+        $('stat').textContent=`変換しています。${i+1} / ${max}`;
+        const fn=name(pages[i]),b=await queue(()=>png(pages[i]));
+        if(stop||g!==gen)throw{code:'stop'};
+        if(files.length&&sum+b.size>ROOM)break;
+        sum+=b.size;files.push(new File([b],fn,{type:'image/png'}));
+      }
+      kit={key,files};
+    }catch(e){end=e?.code==='stop'||g!==gen?'やめました。':'変換に失敗しました。画質を下げて試してください。'}
+    busy=false;show();
+    if(!kit){$('stat').textContent=end;return}
+  }
+  const n=kit.files.length,rest=pages.slice(n);
+  try{await navigator.share({files:kit.files})}
+  catch(e){
+    $('stat').textContent=e.name==='AbortError'?'共有をやめました。':e.name==='NotAllowedError'&&!again?`${n}枚の用意ができました。もう一度「まとめて共有する」を押してください。`:'共有できませんでした。枚数を減らすか、「PNGで一気に保存する」を使ってください。';
+    return}
+  if(g!==gen)return;
+  kit=null;if(rest.length){sel=new Set(rest);$('range').value='';show()}
+  $('stat').textContent=rest.length?`${n}枚渡しました。残りは${rest.length}枚です。もう一度「まとめて共有する」を押してください。`:`${n}枚渡しました。`;
+}
+try{if(!inClaude&&navigator.canShare?.({files:[new File(['x'],'a.png',{type:'image/png'})]}))$('share').hidden=$('tip').hidden=false}catch{}
+$('share').addEventListener('click',share);
+$('file').addEventListener('change',e=>{start(e.target.files[0])});
+$('pw').addEventListener('submit',e=>{e.preventDefault();open($('pass').value)});
+$('grid').addEventListener('click',e=>{
+  const s=e.target.closest('[data-save]'),b=e.target.closest('.pg');
+  if(s)save([+s.dataset.save]);
+  else if(b){const n=+b.dataset.n;sel.has(n)?sel.delete(n):sel.add(n);$('range').value='';show()}
+});
+$('go').addEventListener('click',()=>{if(busy){stop=true;$('stat').textContent='やめています。'}else save([...sel].sort((a,b)=>a-b))});
+$('zip').addEventListener('click',()=>save([...sel].sort((a,b)=>a-b),true));
+$('all').addEventListener('click',()=>{sel=new Set(Array.from({length:doc.numPages},(_,i)=>i+1));$('range').value='';show()});
+$('none').addEventListener('click',()=>{sel.clear();$('range').value='';show()});
+$('range').addEventListener('input',e=>{
+  sel.clear();
+  for(const p of e.target.value.normalize('NFKC').replace(/[〜～~ー−–]/g,'-').split(/[,、\s]+/)){
+    const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)continue;
+    for(let i=Math.max(1,+m[1]);i<=Math.min(doc.numPages,+(m[2]??m[1]));i++)sel.add(i)}
+  show()});
+try{$('dpi').value=localStorage.getItem('dpi')||'150'}catch{}
+if(!$('dpi').value)$('dpi').value='150';
+$('dpi').addEventListener('change',()=>{try{localStorage.setItem('dpi',$('dpi').value)}catch{}});
+}
+</script>
+</body>
+</html>
