@@ -11,6 +11,7 @@
   const WORDS = [
     ["Claude", "クロ'ード"],
     ["GitHub", "ギ'ットハブ"],
+    ["Discord", "ディスコ'ード"],
   ];
 
   const style = document.createElement("style");
@@ -47,8 +48,11 @@
   let current = null; // { stop() } 再生中のもの
 
   function entryText(entry) {
+    const box = entry.querySelector("textarea"); // 入力欄があれば、書かれた文章を読む
+    if (box) return box.value.trim();
     const clone = entry.cloneNode(true);
-    clone.querySelectorAll(".read-aloud-btn, script, style, nav, header, footer")
+    // 見出しの日付は読まない
+    clone.querySelectorAll(".read-aloud-btn, script, style, nav, header, footer, h1 time, h2 time, h3 time")
       .forEach((el) => el.remove());
     return (clone.innerText || clone.textContent || "")
       .replace(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/g, "$1年$2月$3日")
@@ -59,6 +63,8 @@
   function chunksOf(text) {
     const sentences = text
       .split(/(?<=[。！？!?])|\n+/)
+      .flatMap((s) => (s.length > 120 ? s.split(/(?<=[、,])/) : [s])) // 長すぎる文は読点でも分ける
+      .flatMap((s) => s.match(/.{1,120}/gu) ?? []) // 読点もなければ長さで分ける
       .map((s) => s.trim())
       .filter(Boolean);
     const chunks = [];
@@ -88,6 +94,11 @@
   async function readAloud(entry, button) {
     if (current) { current.stop(); return; } // 再生中なら止める
 
+    if (!entryText(entry)) {
+      entry.querySelector("textarea")?.focus();
+      return;
+    }
+
     const state = { stopped: false, source: null };
     state.stop = () => {
       state.stopped = true;
@@ -105,11 +116,21 @@
       if (state.stopped) return;
 
       button.textContent = "■ 止める";
+      let failed = null;
+      let spoken = false;
       for (const chunk of chunksOf(entryText(entry))) {
         if (state.stopped) break;
-        const { audio, sampleRate } = speaker.speak(chunk, { voice: VOICE, words: WORDS });
-        await playAudio(audio, sampleRate, state);
+        let sound;
+        try {
+          sound = speaker.speak(chunk, { voice: VOICE, words: WORDS });
+        } catch (err) { // 記号だけの行など、読めないところは飛ばす
+          failed = err;
+          continue;
+        }
+        spoken = true;
+        await playAudio(sound.audio, sound.sampleRate, state);
       }
+      if (failed && !spoken) throw failed;
     } catch (err) {
       console.error("読み上げに失敗しました", err);
       button.textContent = "読み上げに失敗しました";
@@ -129,15 +150,17 @@
     button.className = "read-aloud-btn";
     button.textContent = "▶ 読み上げる";
     button.addEventListener("click", () => readAloud(entry, button));
+    const box = entry.querySelector("textarea");
     const heading = entry.querySelector("h1, h2, h3");
-    if (heading) heading.after(button);
+    if (box) box.after(button);
+    else if (heading) heading.after(button);
     else entry.prepend(button);
   }
 
   function init() {
     let entries = [...document.querySelectorAll(
       "[data-diary-entry], article, .diary-entry, .entry, .post"
-    )].filter((el) => entryText(el).length >= 50);
+    )].filter((el) => el.querySelector("textarea") || entryText(el).length >= 50);
     // 入れ子になっている場合は外側だけに付ける
     entries = entries.filter(
       (el) => !entries.some((other) => other !== el && other.contains(el))
