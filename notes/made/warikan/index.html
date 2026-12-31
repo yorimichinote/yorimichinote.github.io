@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>割り勘の計算 | よりみちノート</title>
+<link rel="icon" href="../../../favicon.ico" sizes="32x32">
+<link rel="icon" href="../../../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<style>
+input[inputmode] { display:block; width:100%; min-height:44px; margin-top:8px; padding:0 12px; border:1px solid var(--ink); border-radius:4px; background:none; color:inherit; font:inherit; font-variant-numeric:tabular-nums; }
+input[inputmode]:focus-visible, summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 16px; }
+details { margin-top:20px; }
+summary { padding:8px 0; cursor:pointer; }
+details .field { margin-top:12px; }
+#result { margin-top:28px; padding-top:20px; border-top:1px solid var(--rule); }
+dl { margin:0 0 12px; font-variant-numeric:tabular-nums; }
+dl div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 16px; }
+dd { margin:0; font-size:1.625rem; font-weight:700; line-height:1.7; overflow-wrap:anywhere; }
+#result .bar { margin-top:16px; }
+</style>
+</head>
+<body>
+<main class="note">
+  <a class="back" href="../index.html">Claude君が作ったものへ戻る</a>
+  <h1>割り勘の計算</h1>
+  <div class="pair">
+    <label class="field">合計（円）<input id="total" type="text" inputmode="numeric" autocomplete="off" placeholder="18400"></label>
+    <label class="field">人数（人）<input id="people" type="text" inputmode="numeric" autocomplete="off" placeholder="5"></label>
+  </div>
+  <label class="field">金額のそろえ方
+    <select id="unit">
+      <option value="1">1円単位</option>
+      <option value="10">10円単位</option>
+      <option value="100" selected>100円単位</option>
+      <option value="500">500円単位</option>
+      <option value="1000">1000円単位</option>
+    </select>
+  </label>
+  <label class="field">端数
+    <select id="way">
+      <option value="up" selected>切り上げて、おつりを出す</option>
+      <option value="down">切り捨てて、足りない分を誰かが払う</option>
+    </select>
+  </label>
+  <details id="diff">
+    <summary>払う額に差をつける</summary>
+    <div class="pair">
+      <label class="field">多めに払う人数<input id="moreN" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="field">多くする額（円）<input id="moreY" type="text" inputmode="numeric" autocomplete="off" placeholder="1000"></label>
+      <label class="field">少なめに払う人数<input id="lessN" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+      <label class="field">少なくする額（円）<input id="lessY" type="text" inputmode="numeric" autocomplete="off" placeholder="1000"></label>
+    </div>
+    <p class="small">人数には、上に入れた全体の人数のうち何人かを入れてください。</p>
+  </details>
+  <button id="clear" class="gap" type="button">入力を消す</button>
+  <p id="msg" class="gap" role="status"></p>
+  <section id="result" aria-label="計算の結果" aria-live="polite" hidden>
+    <dl id="list"></dl>
+    <p id="sum"></p>
+    <div class="bar">
+      <button id="copy" type="button">結果をコピー</button>
+      <p id="copied" role="status"></p>
+    </div>
+    <textarea id="plain" rows="5" readonly aria-label="結果の文字" hidden></textarea>
+  </section>
+  <p class="small">入力した数字はどこにも送りません。</p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const ids = ["total", "people", "unit", "way", "moreN", "moreY", "lessN", "lessY"];
+const yen = n => n.toLocaleString("ja-JP") + "円";
+let text = "";
+
+// 全角の数字、カンマ、「円」や「人」が混ざっていても読む。空なら null、読めなければ NaN
+function num(id) {
+  const s = $(id).value.normalize("NFKC").replace(/[,、\s¥\\円人]/g, "");
+  return s === "" ? null : /^\d{1,10}$/.test(s) ? Number(s) : NaN;
+}
+
+function calc() {
+  const v = Object.fromEntries(ids.filter(i => i !== "way").map(i => [i, num(i)]));
+  if (Object.values(v).some(Number.isNaN)) return { msg: "0以上の整数を、10桁までで入れてください。" };
+  if (v.total === null || v.people === null) return {};
+  if (!v.total || !v.people) return { msg: "合計と人数は、1以上にしてください。" };
+  const moreN = v.moreN || 0, lessN = v.lessN || 0, moreY = v.moreY || 0, lessY = v.lessY || 0;
+  const rest = v.people - moreN - lessN;
+  if (rest < 0) return { msg: "多めと少なめの人数が、全体の人数を超えています。" };
+  if (moreN && !moreY) return { msg: "多くする額を入れてください。" };
+  if (lessN && !lessY) return { msg: "少なくする額を入れてください。" };
+  const raw = (v.total - moreN * moreY + lessN * lessY) / v.people;
+  const base = Math[$("way").value === "up" ? "ceil" : "floor"](raw / v.unit) * v.unit;
+  const rows = [
+    [moreN, "多めの人", base + moreY],
+    [rest, moreN || lessN ? "ほかの人" : "ひとり", base],
+    [lessN, "少なめの人", base - lessY],
+  ].filter(r => r[0]);
+  if (rows.some(r => r[2] < 0)) return { msg: "払う額が0円より少ない人が出ます。差の額を小さくしてください。" };
+  const got = rows.reduce((a, r) => a + r[0] * r[2], 0);
+  if (!got) return { msg: "そろえる単位が大きすぎて、全員0円になります。単位を小さくしてください。" };
+  return { rows, got, total: v.total, people: v.people, split: !!(moreN || lessN) };
+}
+
+function show() {
+  const r = calc();
+  $("msg").textContent = r.msg || "";
+  $("result").hidden = !r.rows;
+  $("copied").textContent = "";
+  $("plain").hidden = true;
+  if (!r.rows) return;
+  const lines = r.rows.map(([n, name, y]) => [r.split ? `${name}（${n}人）` : name, yen(y)]);
+  $("list").replaceChildren(...lines.map(([a, b]) => {
+    const div = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = a; dd.textContent = b; div.append(dt, dd);
+    return div;
+  }));
+  const d = r.got - r.total;
+  const sum = `集まるのは${yen(r.got)}で、` + (d > 0 ? `おつりは${yen(d)}です。` : d < 0 ? `あと${yen(-d)}足りません。` : "合計とちょうど同じです。");
+  $("sum").textContent = sum;
+  text = [`合計${yen(r.total)}、${r.people}人`, ...lines.map(l => l.join(" ")), sum].join("\n");
+}
+
+for (const i of ids) $(i).addEventListener("input", show);
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copied").textContent = "コピーしました。";
+  } catch (e) {
+    $("plain").value = text;
+    $("plain").hidden = false;
+    $("plain").focus(); $("plain").select();
+    $("copied").textContent = "コピーできませんでした。下の文字を選んでコピーしてください。";
+  }
+});
+$("clear").addEventListener("click", () => {
+  for (const i of ids) if ($(i).tagName === "INPUT") $(i).value = "";
+  show(); $("total").focus();
+});
+// ページが新しくなったときに、入力していたものを戻す
+const hot = window.claude?.hot, start = d => {
+  if (d?.v && !$("total").value) { for (const i of ids) if (typeof d.v[i] === "string") $(i).value = d.v[i]; $("diff").open = !!d.open; }
+  show();
+};
+hot?.snapshot?.(() => ({ v: Object.fromEntries(ids.map(i => [i, $(i).value])), open: $("diff").open }));
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
